@@ -53,11 +53,26 @@ body:not(.chat) main{padding-bottom:calc(var(--fh,104px) + 12px)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card{background:color-mix(in srgb,var(--paper) 92%,transparent)}}
 .card.new{animation:pop .35s ease-out}
 @keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
-.txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16.5px}
+.txt{overflow-wrap:anywhere;font-size:16.5px;line-height:1.65}
+.txt p{margin:0 0 8px}.txt p:last-child{margin-bottom:0}
+.txt .lead{font-size:17.5px;font-weight:600;line-height:1.55;margin-bottom:10px}
+.txt ul,.txt ol{margin:4px 0 10px;padding:0;list-style:none;display:grid;gap:7px}
+.txt ul:last-child,.txt ol:last-child{margin-bottom:0}
+.txt li{position:relative;padding:8px 12px 8px 32px;background:var(--soft);border-radius:12px}
+.txt ul li::before{content:"";position:absolute;left:13px;top:1.05em;width:8px;height:8px;border-radius:2px;background:var(--c)}
+.txt ol{counter-reset:n}.txt ol li{counter-increment:n}
+.txt ol li::before{content:counter(n);position:absolute;left:9px;top:8px;min-width:17px;height:17px;border-radius:5px;background:var(--c);color:var(--on);font-size:11.5px;font-weight:700;line-height:17px;text-align:center;margin-top:.2em}
+.txt li b.nm{font-weight:700}
+.check{margin-top:12px;border:1.5px solid var(--line);padding:10px 13px;font-size:15px;border-radius:12px;line-height:1.6}
+.check strong,.unsure strong{display:flex;align-items:center;gap:7px;font-weight:700;margin-bottom:2px}
+.check strong::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--c)}
+.unsure strong::before{content:"?";width:17px;height:17px;border-radius:50%;background:var(--ink);color:var(--paper);font-size:11px;line-height:17px;text-align:center}
+.quip{font-size:14.5px;color:var(--ink);margin-top:2px;min-height:1.5em;transition:opacity .25s}
+.quip.out{opacity:0}
+.wait .stk{display:flex;flex-direction:column;gap:1px;min-width:0}
 .txt b{font-weight:600}
 .li{display:block;padding-left:18px;position:relative}.li::before{content:"";position:absolute;left:4px;top:.72em;width:6px;height:6px;border-radius:50%;background:var(--c)}
 .unsure{margin-top:12px;background:var(--soft);padding:10px 13px;font-size:15px;border-radius:12px}
-.unsure strong{display:block;font-weight:700}
 .acts{display:flex;flex-wrap:wrap;gap:2px;margin:6px -8px -4px}
 .acts button{border:0;background:none;color:var(--mute);font-size:14px;min-height:40px;padding:0 8px;border-radius:8px}
 .acts button:hover{background:var(--soft)}
@@ -123,7 +138,7 @@ textarea#q{flex:1;border:0;outline:0!important;background:transparent;resize:non
 .dot::after{content:"";position:absolute;inset:-6px}
 .dot[aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
 .dot.y{background:#d9a91f}.dot.m{background:#c81f92}.dot.k{background:#2c2c36}
-@media(prefers-reduced-motion:reduce){.card.new,.wait .load i{animation:none}.bg{transition:none}}
+@media(prefers-reduced-motion:reduce){.card.new,.wait .load i{animation:none}.bg{transition:none}.quip{transition:none}}
 </style>
 </head>
 <body data-t="mustard">
@@ -500,15 +515,23 @@ function draw(){
     if(busy){g.fillStyle=P.glow;for(let i=0;i<6;i++){const a=(tick/3+i)%6;px(g,74+i*2,50,a<1?P.glow:P.tt)}}
     const drawBot=k=>{const b=bots[k];if(b.mode==='out')return;const s=SEAT[k];const moving=b.mode==='enter'||b.mode==='leave';
       const f=moving?(Math.floor(tick/2)%2?ROBOT.walk1:ROBOT.walk2):(b.on&&tick%24<2?ROBOT.blink:ROBOT.stand);
-      const bob=b.on&&!moving&&Math.floor(tick/4)%2?-1:0;
+      let bob=b.on&&!moving&&Math.floor(tick/4)%2?-1:0;
+      const gx=gest.t>0&&gest.seat===k&&!moving;
+      if(gx&&gest.g==='hop')bob=gest.t%6<3?-2:0;
+      if(gx&&gest.g==='tap')bob=gest.t%4<2?1:0;
+      if(party>0&&!moving)bob=party>6?-3:party>3?-1:0;
       const flip=(b.mode==='leave')?(s.from<80):(s.from>80);
       const seated=!moving&&s.front;
       sprite(g,seated?ROBOT.back:f,Math.round(b.x)-7,s.y-18+bob,BOT[k],flip);
-      if(b.on&&!moving)bubble(g,Math.round(b.x)-4,s.y-26,tick)};
+      if(b.on&&!moving)bubble(g,Math.round(b.x)-4,s.y-26,tick);
+      const ax=Math.round(b.x)-7+(flip?7:6),ay=s.y-18+bob;
+      if(gx&&gest.g==='ant'&&gest.t%2)px(g,ax,ay,'#fff36b');
+      if(gx&&gest.g==='lens'){const lx=Math.round(b.x)+(s.from<80?6:-10),ly=s.y-11+bob;for(const [dx,dy] of [[1,0],[2,0],[0,1],[3,1],[0,2],[3,2],[1,3],[2,3]])px(g,lx+dx,ly+dy,P.ol);px(g,lx+1,ly+1,'#bfeaf5');px(g,lx+2,ly+2,'#bfeaf5');px(g,lx+4,ly+4,P.ol);px(g,lx+5,ly+5,P.ol)}};
     drawBot('C');drawBot('B');
     g.drawImage(tb,0,0);
     if(folder.mode!=='none')drawFolder(g);
     drawBot('A');drawBot('J');
+    if(party>0){const cols=[P.glow,BOT.A[0],BOT.B[0],BOT.C[0],BOT.J[0]];for(let n=0;n<10;n++){const a=n*0.63+ (12-party)*0.05,r=8+(12-party)*1.4;px(g,80+Math.round(Math.cos(a)*r*1.6),46-Math.round(Math.sin(a)*r*0.8)-(12-party),cols[n%5])}}
     for(const c of cards){const t=c.t/c.n,x=Math.round(c.x0+(c.x1-c.x0)*t),y=Math.round(c.y0+(c.y1-c.y0)*t-Math.sin(t*Math.PI)*8);
       for(let i=0;i<4;i++)for(let j=0;j<3;j++)px(g,x+i,y+j,(i==0||i==3||j==0||j==2)?P.ol:P.p)}
   }
@@ -524,8 +547,9 @@ function step(){
   const on=Object.keys(bots).filter(k=>bots[k].on>0&&bots[k].mode==='in');
   if(on.length>=2&&tick%9===0&&cards.length<2){const a=on[tick%on.length],b=on[(tick+1)%on.length];if(a!==b)cards.push({x0:SEAT[a].x,y0:SEAT[a].y-13,x1:SEAT[b].x,y1:SEAT[b].y-13,t:0,n:10})}
   cards.forEach(c=>c.t++);cards=cards.filter(c=>c.t<=c.n);
+  if(gest.t>0)gest.t--;if(party>0)party--;
 }
-const moving=()=>Object.values(bots).some(b=>b.mode!=='out')||folder.mode==='drop'||folder.dust>0||cards.length>0;
+const moving=()=>Object.values(bots).some(b=>b.mode!=='out')||folder.mode==='drop'||folder.dust>0||cards.length>0||gest.t>0||party>0;
 function loop(ts){
   if(document.hidden){raf=0;return}
   if(ts-last>=83){last=ts;step();draw()} // about 12 steps a second, like an old console
@@ -549,6 +573,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&moving())
 // the room follows the real work: a robot walks in when its AI call starts
 const busyNow=()=>document.body.classList.toggle('busy',Object.values(bots).some(b=>b.on>0));
 const track=fn=>async(seat,...a)=>{const b=bots[seat];if(b.mode==='out'||b.mode==='leave')b.mode='enter';b.on++;busyNow();kick();try{return await fn(seat,...a)}finally{b.on--;busyNow();kick();draw()}};
+let gest={g:'',seat:'',t:0},party=0;
+// a gesture lasts a few steps; it only plays while the robot is really at the table
+function gesture(g){if(reduce.matches)return;const on=Object.keys(bots).filter(k=>bots[k].on>0&&bots[k].mode==='in');if(!on.length)return;
+  const seat=g==='lens'&&on.includes('C')?'C':on[Math.floor(Math.random()*on.length)];gest={g,seat,t:14};roomLog.moves++;
+  if(g==='pass'&&on.length>=2&&cards.length<2){const a=on[0],b=on[1];cards.push({x0:SEAT[a].x,y0:SEAT[a].y-13,x1:SEAT[b].x,y1:SEAT[b].y-13,t:0,n:10})}kick()}
+// the answer arrived: everyone at the table hops once and a few pixels pop over it
+function cheer(){if(reduce.matches)return;party=12;roomLog.cheers++;kick()}
+// counts only, for checking the page in a test browser
+const roomLog={moves:0,cheers:0};window.__room={log:roomLog,pools:()=>({QUIPS,CALM})};
 let leaveT=0,goneT=0;
 function dropFolder(paper){clearTimeout(leaveT);clearTimeout(goneT);for(const k in bots){bots[k].mode='out';bots[k].x=SEAT[k].from;bots[k].on=0}cards=[];folder.paper=!!paper;folder.mode='drop';folder.y=-34;folder.vy=0;kick()}
 function settle(keep){clearTimeout(leaveT);clearTimeout(goneT);leaveT=setTimeout(()=>{for(const k in bots)if(bots[k].mode!=='out')bots[k].mode='leave';kick();if(!keep)goneT=setTimeout(()=>{folder.mode='none';draw()},1600)},900)}
@@ -671,10 +704,48 @@ const ask=track(async(seat,system,user,o={})=>{
   const r=await sample([{role:'user',content:system+'\n\n'+user}],{modelTier:seat==='J'?'complex':'default',cache:false,signal:o.signal,...(o.images?{images:o.images}:{}),...(o.onText?{onText:x=>o.onText(x.text||'')}:{})});
   return r.text;
 });
-function split(t){const m=String(t).match(/\n*ยังไม่แน่ใจ\s*[:：]\s*([\s\S]*)$/);return m?{main:t.slice(0,m.index).trim(),unsure:m[1].trim()}:{main:t,unsure:''}}
+// an answer comes in parts: the main answer, a "ควรเช็ก:" note, then a "ยังไม่แน่ใจ:" note
+function split(t){
+  let s=String(t),unsure='',check='';
+  const u=s.match(/\n*\**\s*ยังไม่แน่ใจ\s*\**\s*[:：]\s*\**\s*([\s\S]*)$/);if(u){unsure=u[1].trim();s=s.slice(0,u.index)}
+  const c=s.match(/\n*\**\s*ควรเช็ก\s*\**\s*[:：]\s*\**\s*([\s\S]*)$/);if(c){check=c[1].trim();s=s.slice(0,c.index)}
+  return {main:s.trim(),check,unsure};
+}
 // decision answers: "ควรทำ / เพราะ / จะเปลี่ยนคำแนะนำถ้า" become labelled blocks
 const DECL=/^\**\s*(ควรทำ|เพราะ|จะเปลี่ยนคำแนะนำถ้า)\s*\**\s*[:：]\s*\**\s*/gm;
-const fmtAns=t=>fmt(String(t).replace(DECL,'\u0001$1\u0002')).replace(/\u0001(.+?)\u0002/g,'<span class="lab">$1</span>');
+// tidy stray markdown and turn "1) ... 2) ..." written on one line into real list lines
+function tidy(t){
+  return String(t).replace(/\r/g,'')
+    .replace(/^\s*#{1,6}\s*/gm,'').replace(/^\s*>\s?/gm,'')
+    .replace(/^\s*\|?\s*:?-{3,}.*$/gm,'')                       // table rule lines
+    .replace(/^\s*[-*_]{3,}\s*$/gm,'')                          // horizontal rules
+    .replace(/__(.+?)__/g,'**$1**').replace(/`([^`]+)`/g,'$1')
+    .split('\n').map(l=>/(^|\s)\(?1[.)]\s/.test(l)&&/\s\(?2[.)]\s/.test(l)?l.replace(/\s+(?=\(?\d{1,2}[.)]\s+\S)/g,'\n'):l).join('\n')  // "1) a 2) b" on one line
+    .replace(/\s+(?=[•▪●]\s)/g,'\n')
+    .replace(/\n{3,}/g,'\n\n');
+}
+const bold=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*\*/g,'').replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|$)/g,'$1$2');
+function itemHTML(x){
+  const m=x.match(/^\*\*(.{1,40}?)\*\*\s*[:：]?\s*(.*)$/)||x.match(/^([^:：*]{1,28})[:：]\s+(.+)$/);
+  return m?`<li><b class="nm">${bold(m[1].replace(/[:：]\s*$/,''))}:</b> ${bold(m[2])}</li>`:`<li>${bold(x)}</li>`;
+}
+function fmtAns(t){
+  const lines=tidy(t).split('\n');let out='',list=null,first=true;
+  const close=()=>{if(list){out+=`<${list.k}>${list.items.join('')}</${list.k}>`;list=null}};
+  for(let raw of lines){
+    const l=raw.trim();if(!l){close();continue}
+    const ul=l.match(/^[-•*▪●]\s+(.*)$/),ol=l.match(/^\(?\d{1,2}[.)]\s+(.*)$/);
+    if(ul||ol){const k=ol?'ol':'ul';if(!list||list.k!==k){close();list={k,items:[]}}list.items.push(itemHTML((ul||ol)[1]));first=false;continue}
+    close();
+    const d=l.replace(/\*\*/g,'').match(/^(ควรทำ|เพราะ|จะเปลี่ยนคำแนะนำถ้า)\s*[:：]\s*(.*)$/);
+    if(d){out+=`<p><span class="lab">${d[1]}</span>${bold(d[2])}</p>`;first=false;continue}
+    out+=`<p${first?' class="lead"':''}>${bold(l)}</p>`;first=false;
+  }
+  close();
+  // a short answer with nothing under it needs no bold first line
+  return (out.match(/<(p|ul|ol)[ >]/g)||[]).length>1?out:out.replace('<p class="lead">','<p>');
+}
+const partsHTML=p=>(p.check?`<div class="check"><strong>ควรเช็ก</strong>${bold(p.check)}</div>`:'')+(p.unsure?`<div class="unsure"><strong>ยังไม่แน่ใจ</strong>${bold(p.unsure)}</div>`:'');
 const recOf=t=>{const m=String(t).replace(/\*\*/g,'').match(/ควรทำ\s*[:：]\s*(.+)/);return m?m[1].trim().slice(0,200):''};
 const dstr=ms=>new Date(ms).toLocaleDateString('th-TH',{day:'numeric',month:'short'});
 
@@ -740,9 +811,9 @@ function turnHTML(h,i){
   s+=docHTML(h,i);
   if(h.doc?.state==='check'||h.doc?.state==='cancel')return s+(h.doc.state==='cancel'?`<div class="card pix"><div class="txt">ยกเลิกเอกสารนี้แล้ว</div></div>`:'');
   if(h.err)return s+`<div class="card pix${nw}"><div class="txt">${esc(h.err)}</div></div>`;
-  if(h.pending&&!h.live)return s+`<div class="card pix wait"><div class="load"><i></i><i></i><i></i></div><div class="st" id="st-${i}">${esc(h.status||'กำลังคิด')}</div></div>`;
+  if(h.pending&&!h.live)return s+`<div class="card pix wait"><div class="load"><i></i><i></i><i></i></div><div class="stk"><div class="quip" id="qp-${i}" aria-live="off">${esc(h.quip||'')}</div><div class="st" id="st-${i}">${esc(h.status||'กำลังคิด')}</div></div></div>`;
   const p=split(h.live||h.text||'');
-  return s+`<div class="card pix${nw}"><div class="txt" ${h.pending?`id="live-${i}"`:''}>${fmtAns(p.main)}</div>${p.unsure?`<div class="unsure"><strong>ยังไม่แน่ใจ</strong>${fmt(p.unsure)}</div>`:''}${laterHTML(h,i)}${h.pending?'':`<div class="acts"><button data-copy="${i}">คัดลอก</button>${h.rep?'':`<button data-repopen="${i}">รายงานคำตอบ</button>`}${h.doc?.src==='lib'&&h.doc.auto?`<button data-nolib="${i}">ตอบใหม่โดยไม่ใช้เอกสารนี้</button>`:''}</div>${repHTML(h,i)}`}</div>`;
+  return s+`<div class="card pix${nw}"><div class="txt" ${h.pending?`id="live-${i}"`:''}>${fmtAns(p.main)}</div>${h.pending?'':partsHTML(p)}${laterHTML(h,i)}${h.pending?'':`<div class="acts"><button data-copy="${i}">คัดลอก</button>${h.rep?'':`<button data-repopen="${i}">รายงานคำตอบ</button>`}${h.doc?.src==='lib'&&h.doc.auto?`<button data-nolib="${i}">ตอบใหม่โดยไม่ใช้เอกสารนี้</button>`:''}</div>${repHTML(h,i)}`}</div>`;
 }
 function followHTML(){
   const f=follows.find(x=>!x.done&&x.due<=Date.now());if(!f)return '';
@@ -783,7 +854,7 @@ async function send(q){
   dropFolder(!!a);
   hist.push(h);const i=hist.length-1;fresh=i;
   if(a?.kind==='img'){
-    const ctl=new AbortController();running=ctl;render();end();
+    const ctl=new AbortController();running=ctl;render();end();const qp=quipper(h,i);
     try{
       if(!(await SRV))throw new Error(srvState==='closed'?'closed':'no_ai');
       const ext=({'image/png':'png','image/webp':'webp','image/gif':'gif'})[a.blob.type]||'jpg';
@@ -796,22 +867,59 @@ async function send(q){
       if(!res.ok){dropTmp(path);throw new Error(j.error==='read'?'read':j.error||'failed')}
       h.doc={src:'img',text:docText(j),name:(j.kind||'เอกสาร')+' '+dstr(Date.now()),unclear:(j.unclear||[]).filter(Boolean).slice(0,5),state:'check'};h.path=path;h.ct=a.blob.type;h.pending=false;
     }catch(e){h.err=String(e.message)==='read'?'อ่านเอกสารในรูปนี้ไม่ได้ ลองถ่ายให้ชัดขึ้น หรือวางข้อความแทน':failMsg(e,ctl);h.pending=false;delete h.doc}
-    running=null;settle(!h.err);save();render();end();fresh=-1;return;
+    qp.stop();delete h.quip;running=null;settle(!h.err);save();render();end();fresh=-1;return;
   }
   return think(i);
+}
+/* ---- waiting lines: short, true to what the robots are doing, calm for serious questions ---- */
+const SAD=/เศร้า|เสียใจ|ร้องไห้|ซึมเศร้า|ฆ่าตัว|อยากตาย|ไม่อยากอยู่|เสียชีวิต|ตายแล้ว|จากไป|งานศพ|เลิกกับ|หย่า|ตกงาน|โดนไล่ออก|ด่วน|ฉุกเฉิน|ช่วยด้วย|อุบัติเหตุ|ไฟไหม้|โดนโกง|ถูกโกง|แจ้งความ|ทำร้าย|ล่วงละเมิด|เครียดมาก|หมดหวัง|เหงา|คิดถึง/;
+const serious=q=>risky(q)||SAD.test(String(q));
+// [line, gesture]; gestures are small moves in the background room
+const QUIPS={
+  one:[['หุ่นยนต์เปิดแฟ้มคำถามแล้ว กำลังอ่านอยู่','hop'],['ไฟบนเสาอากาศกะพริบ แปลว่ายังคิดอยู่ ไม่ได้งีบ','ant'],['กำลังเลือกคำที่อ่านง่ายที่สุดให้','hop'],['เคาะโต๊ะสองที แล้วเริ่มเรียบเรียงคำ','tap'],['พัดลมในหัวหมุนเร็วขึ้นนิดนึง','ant']],
+  team:[['สองตัวเขียนคำตอบแยกกัน ไม่มีใครแอบลอกกัน','hop'],['ตัวที่สามหยิบแว่นขยายมารอเทียบคำตอบ','lens'],['ส่งกระดาษข้ามโต๊ะ เทียบว่าตรงกันไหม','pass'],['กำลังนับว่าตรงกันกี่ข้อ ต่างกันกี่ข้อ','lens']],
+  probe:[['คำตอบยังไม่ตรงกัน เลยถามกลับทีละข้อ','lens'],['มีคนถามว่า "แน่ใจเหรอ เอาหลักฐานมา"','tap'],['ต่างคนต่างอธิบายเหตุผลของตัวเองอยู่','pass'],['กำลังหาว่าข้อไหนมีหลักฐานหนักกว่า','lens']],
+  judge:[['หัวหน้าห้องประชุมเดินเข้ามาสรุปแล้ว','hop'],['กำลังเขียนคำตอบสุดท้ายให้สั้นและชัด','tap']],
+  read:[['หุ่นยนต์ใส่แว่น อ่านเอกสารทีละบรรทัด','lens'],['ตัวเลขทุกตัวจะให้คุณตรวจอีกรอบก่อนใช้','tap']],
+};
+const CALM={
+  one:[['กำลังอ่านคำถามอย่างละเอียด',''],['กำลังเรียบเรียงคำตอบให้ชัดเจน','']],
+  team:[['เรื่องนี้สำคัญ จึงให้ AI สองตัวตอบแยกกันแล้วเทียบกัน',''],['กำลังตรวจว่าสองคำตอบตรงกันไหม','']],
+  probe:[['กำลังตรวจเหตุผลของแต่ละคำตอบอย่างละเอียด',''],['ยังมีบางจุดไม่ตรงกัน จึงตรวจต่ออีกรอบ','']],
+  judge:[['กำลังสรุปคำตอบสุดท้าย','']],
+  read:[['กำลังอ่านเอกสารอย่างละเอียด',''],['ตัวเลขทุกตัวจะให้คุณตรวจก่อนใช้','']],
+};
+const SLOWLINE='คำถามนี้ใช้เวลานานกว่าปกติ ขออีกไม่กี่วินาที';
+const phaseOf=st=>/อ่านเอกสาร/.test(st)?'read':/ละเอียดขึ้น/.test(st)?'probe':/ตรวจคำตอบ/.test(st)?'team':/ใกล้เสร็จ/.test(st)?'judge':'one';
+function quipper(h,i){
+  const calm=serious(h.q)||!!(h.doc&&risky(String(h.doc.text||'').slice(0,3000)));h.calm=calm;
+  let ph='',k=0,slow=false;
+  const next=()=>{
+    if(!h.pending||h.live)return;
+    if(/นานกว่าปกติ/.test(h.status||''))slow=true;
+    const p=phaseOf(h.status||''),pool=(calm?CALM:QUIPS)[p];
+    if(p!==ph){ph=p;k=Math.floor(Math.random()*pool.length)}else k=(k+1)%pool.length;
+    const [line,g]=slow?[SLOWLINE,'']:pool[k];h.quip=line;
+    const el=$('qp-'+i);
+    if(el){if(reduce.matches)el.textContent=line;else{el.classList.add('out');setTimeout(()=>{el.textContent=line;el.classList.remove('out')},220)}}
+    if(g&&!calm)gesture(g);
+  };
+  next();const t=setInterval(next,3600);
+  return {stop:()=>clearInterval(t),bump:()=>{const p=phaseOf(h.status||'');if(p!==ph||/นานกว่าปกติ/.test(h.status||''))next()}};
 }
 async function think(i){
   const h=hist[i];h.pending=true;h.status='กำลังคิด';h.t0=Date.now();
   const ctl=new AbortController();running=ctl;render();end();
   const tick2=setInterval(()=>{const el=$('st-'+i);if(el){const s=Math.round((Date.now()-h.t0)/1000);el.textContent=h.status+(s>=4?` · ${s} วินาที`:'')}},1000);
+  const qp=quipper(h,i);
   try{
     const prev=hist.slice(0,i).filter(x=>x.text).slice(-2).map(x=>({q:x.q,a:x.text}));
     const r=await serverAsk({question:h.q,about,outcomes:outText(),doc:h.doc?docForAI(h.doc.text):'',history:prev},ctl.signal,{
-      onStatus:t=>{h.status=t;const el=$('st-'+i);if(el)el.textContent=t},
+      onStatus:t=>{h.status=t;const el=$('st-'+i);if(el)el.textContent=t;qp.bump()},
       onText:t=>{const was=!!h.live;h.live=t;const el=$('live-'+i);if(el&&was)el.innerHTML=fmtAns(split(t).main);else{fresh=i;render();end()}}});
     h.text=r.text;h.turn=r.turn;h.decision=!!r.decision&&!!recOf(r.text);
   }catch(e){h.err=failMsg(e,ctl)}
-  clearInterval(tick2);settle();document.body.classList.toggle('reading',!h.err);if(!h.live)fresh=i;h.pending=false;delete h.live;running=null;save();render();fresh=-1;end();
+  clearInterval(tick2);qp.stop();if(!h.err&&!h.calm)cheer();delete h.quip;settle();document.body.classList.toggle('reading',!h.err);if(!h.live)fresh=i;h.pending=false;delete h.live;running=null;save();render();fresh=-1;end();
 }
 
 /* ---- about you, saved results, and clearing everything ---- */
@@ -876,7 +984,7 @@ document.addEventListener('click',async e=>{
   const t=e.target;
   if(!t.closest('#menu')&&!t.closest('#plus'))menu(false);
   const d=t.closest('.dot');if(d){theme=d.dataset.t;save();dots();setPal();return}
-  const c=t.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(hist[+c.dataset.copy].text);c.textContent='คัดลอกแล้ว'}catch(err){c.textContent='คัดลอกไม่ได้'}return}
+  const c=t.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(tidy(hist[+c.dataset.copy].text).replace(/\*\*/g,''));c.textContent='คัดลอกแล้ว'}catch(err){c.textContent='คัดลอกไม่ได้'}return}
   if(t.closest('#plus')){if(running)return;menu(!$('menu').classList.contains('on'));return}
   if(t.id==='mImg'){menu(false);if(false){pasteSheet();$('panel').insertAdjacentHTML('afterbegin','<p class="small warn">ตรงนี้ยังส่งรูปให้ AI อ่านไม่ได้ วางข้อความจากเอกสารแทนได้ครับ</p>');return}$('file').click();return}
   if(t.id==='mTxt'){menu(false);pasteSheet();return}
