@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ห้องประชุม AI</title>
 <meta name="description" content="ถามได้ทุกเรื่อง AI หลายตัวช่วยกันคิดและตรวจคำตอบ">
@@ -9,9 +10,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--hi:#f0b429;--hi2:#2f8f86;--glow:#ffe7a3;--page:#f6f3ec;--ink:#1f1b14;--mute:#6b6354;--paper:#ffffff;--line:#e6dfcf;--c:#d9a91f;--c2:#9b7406;--on:#241c02;--soft:#fbf2d6;--sh:0 1px 2px rgb(40 30 10/.06),0 6px 20px rgb(40 30 10/.08)}
+:root{color-scheme:light dark;--hi:#f0b429;--hi2:#2f8f86;--glow:#ffe7a3;--page:#f6f3ec;--ink:#1f1b14;--mute:#6b6354;--paper:#ffffff;--line:#e6dfcf;--c:#d9a91f;--c2:#9b7406;--on:#241c02;--soft:#fbf2d6;--sh:0 1px 2px rgb(40 30 10/.06),0 6px 20px rgb(40 30 10/.08)}
 body[data-t=magenta]{--hi:#e0369f;--hi2:#7a5af0;--glow:#ffc9ea;--page:#f8f1f5;--ink:#26121f;--mute:#72586a;--paper:#ffffff;--line:#efdbe7;--c:#c81f92;--c2:#8f0f68;--on:#ffffff;--soft:#fbe4f2;--sh:0 1px 2px rgb(60 10 40/.06),0 6px 20px rgb(60 10 40/.08)}
 body[data-t=ink]{--hi:#4f6bff;--hi2:#16a3a0;--glow:#cdd6ff;--page:#eef0f6;--ink:#15151a;--mute:#555a6b;--paper:#ffffff;--line:#d9dcea;--c:#262a3a;--c2:#3b4fd8;--on:#ffffff;--soft:#e6e9f5;--sh:0 1px 2px rgb(10 10 20/.06),0 6px 20px rgb(10 10 20/.09)}
+/* dark phones get a real dark look, so the browser does not darken the light one into brown */
+@media (prefers-color-scheme:dark){
+:root{--page:#15120c;--ink:#f2ecdf;--mute:#b6ad9a;--paper:#221d15;--line:#3b3427;--soft:#2f2818;--glow:#3a2f12;--c:#e2b93b;--c2:#f2c858;--on:#1c1500;--sh:0 1px 2px rgb(0 0 0/.4),0 6px 20px rgb(0 0 0/.35)}
+body[data-t=magenta]{--page:#160e13;--ink:#f7e8f1;--mute:#c6a9bb;--paper:#24161f;--line:#3e2a36;--soft:#33202c;--glow:#3d1830;--c:#b8187f;--c2:#ff86d0;--on:#ffffff}
+body[data-t=ink]{--page:#0f1016;--ink:#e9ebf4;--mute:#a8acbf;--paper:#1b1d27;--line:#2f3242;--soft:#242838;--glow:#1d2552;--c:#3a52e0;--c2:#9aabff;--on:#ffffff}
+.bg canvas{filter:brightness(.48) saturate(.8)}
+.warn{color:#ff9b6e}
+.dot.k{background:#9aabff}
+}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -92,6 +102,7 @@ body:not(.chat) main{padding-bottom:calc(var(--fh,104px) + 12px)}
 .docbox h3,.fol h3{margin:0 0 6px;font-size:16px}
 .docbox .sum{margin:8px 0 0;font-size:15px}
 .warn{color:#9a2a00;font-weight:600}
+.keepask{margin:14px 0 4px}.keepask h3{margin:0 0 6px;font-size:16px}
 .small{font-size:13px;color:var(--mute);margin:4px 0}
 .docmini{font-size:14px;color:var(--mute);margin:0;align-self:flex-end;background:var(--paper);border-radius:12px;padding:2px 12px;box-shadow:var(--sh);max-width:85%}
 .docmini summary{cursor:pointer;min-height:36px;line-height:36px}
@@ -153,6 +164,7 @@ textarea#q{flex:1;border:0;outline:0!important;background:transparent;resize:non
   </section>
   <div class="feed" id="feed" aria-live="polite"></div>
   <div id="follow2"></div>
+  <div id="keepAsk"></div>
 </div></main>
 <footer id="foot">
   <div class="att pix" id="att" hidden></div>
@@ -589,15 +601,22 @@ function settle(keep){clearTimeout(leaveT);clearTimeout(goneT);leaveT=setTimeout
 /* ================= chat ================= */
 /* ---- server: Supabase project ai-meeting-room. Only the public key is here; AI keys stay on the server. ---- */
 const SB_URL='https://xskckgmwngmewbatuees.supabase.co',SB_KEY='sb_publishable_Mt96AP9Wpw6J-TlBUhxT8w_btOqcI1j';
-let sb=null,sample=null,canImg=false,uid=null,srvState='loading';
+let sb=null,sample=null,canImg=false,uid=null,srvState='loading',warmAt=0;
+const warm=()=>{if(Date.now()-warmAt<240000||!sb)return;warmAt=Date.now();api('ask',{warm:true}).catch(()=>{})};
+// Cloudflare Turnstile site key (public). Empty: no check. Set it only after turning on captcha in Supabase Auth.
+const TS_SITE='';
+const captcha=()=>!TS_SITE?Promise.resolve(undefined):new Promise((ok)=>{
+  const go=()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:9';document.body.appendChild(d);
+    window.turnstile.render(d,{sitekey:TS_SITE,appearance:'interaction-only',callback:t=>{ok(t);setTimeout(()=>d.remove(),500)},'error-callback':()=>ok(undefined)})};
+  if(window.turnstile)return go();const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js';s.async=true;s.onload=go;s.onerror=()=>ok(undefined);document.head.appendChild(s)});
 const SRV=(async()=>{
   try{
     const m=await import('https://esm.sh/@supabase/supabase-js@2.49.4');
     sb=m.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'amf.auth'}});
     let {data}=await sb.auth.getSession();
-    if(!data.session){const r=await sb.auth.signInAnonymously();if(r.error){srvState=/disabled|not.?enabled|provider/i.test(r.error.message||r.error.code||'')?'closed':'off';return false}data=r.data}
+    if(!data.session){const captchaToken=await captcha();const r=await sb.auth.signInAnonymously(captchaToken?{options:{captchaToken}}:undefined);if(r.error){srvState=/disabled|not.?enabled|provider/i.test(r.error.message||r.error.code||'')?'closed':'off';return false}data=r.data}
     uid=(data.session||data).user?.id;if(!uid){srvState='off';return false}
-    sample=true;canImg=true;srvState='on';return true;
+    sample=true;canImg=true;srvState='on';warm();return true;
   }catch(e){srvState='off';return false}
 })();
 async function api(path,body,method='POST',signal){
@@ -608,23 +627,55 @@ async function api(path,body,method='POST',signal){
 // the robots follow what the server says it is doing
 const STEP_SEATS={'กำลังคิด':['A'],'กำลังตรวจคำตอบ':['A','B','C'],'กำลังตรวจให้ละเอียดขึ้น':['A','B','C'],'ใกล้เสร็จแล้ว':['J']};
 function seats(list){for(const k in bots){const want=list.includes(k);if(want&&(bots[k].mode==='out'||bots[k].mode==='leave'))bots[k].mode='enter';bots[k].on=want?1:0}busyNow();kick();draw()}
+// a cut connection does not lose the answer: the server finishes it, and the page picks it up with the question's own id
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function collect(rid,signal,o){
+  o?.onStatus?.('สัญญาณหลุดไป กำลังรับคำตอบต่อ');
+  for(let k=0;k<45;k++){
+    if(signal?.aborted)throw new Error('stopped');
+    try{const r=await api('ask',{collect:rid},'POST',signal);if(r.ok){const j=await r.json();
+      if(j.error){const e=new Error(j.error.code||'failed');e.retry=+j.error.retry_s||0;throw e}
+      if(j.state==='done')return j;if(j.state==='stopped')throw new Error('stopped');if(j.state==='none')throw new Error('failed');}}
+    catch(e){if(signal?.aborted||!/fetch|network|Load failed|NetworkError/i.test(String(e.message||e)))throw e}
+    await wait(k<10?1500:3000);
+  }
+  throw new Error('failed');
+}
 async function serverAsk(body,signal,o){
   if(!(await SRV))throw new Error(srvState==='closed'?'closed':'no_ai');
   seats(['A']);
+  const stop=()=>api('ask',{stop:body.rid}).catch(()=>{});signal?.addEventListener('abort',stop,{once:true});
   try{
-    const res=await api('ask',body,'POST',signal);
-    if(res.status===429)throw new Error('limit');if(res.status===401)throw new Error('no_ai');
-    if(!res.ok||!res.body)throw new Error('failed');
-    const rd=res.body.getReader(),dec=new TextDecoder();let buf='',ev='',fin=null;
-    for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let k;
-      while((k=buf.indexOf('\n\n'))>=0){const blk=buf.slice(0,k);buf=buf.slice(k+2);ev='';let d='';
-        for(const ln of blk.split('\n')){if(ln.startsWith('event:'))ev=ln.slice(6).trim();else if(ln.startsWith('data:'))d+=ln.slice(5).trim()}
-        let j={};try{j=JSON.parse(d)}catch(e){}
-        if(ev==='status'){o.onStatus?.(j.text||'');seats(STEP_SEATS[j.text]||['A'])}
-        else if(ev==='delta')o.onText?.(j.text||'');
-        else if(ev==='final')fin=j;
-        else if(ev==='error')throw new Error(j.code||'failed');}}
-    if(!fin)throw new Error('failed');return fin;
+    let fin=null,text='',cut=false,lastN=0,gap=false;
+    try{
+      const res=await api('ask',body,'POST',signal);
+      if(res.status===429)throw new Error('limit');if(res.status===401)throw new Error('no_ai');
+      if(!res.ok||!res.body)throw new Error('failed');
+      const rd=res.body.getReader(),dec=new TextDecoder();let buf='',ev='';
+      for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let k;
+        while((k=buf.indexOf('\n\n'))>=0){const blk=buf.slice(0,k);buf=buf.slice(k+2);ev='';let d='';
+          for(const ln of blk.split('\n')){if(ln.startsWith('event:'))ev=ln.slice(6).trim();else if(ln.startsWith('data:'))d+=ln.slice(5).trim()}
+          let j={};try{j=JSON.parse(d)}catch(e){}
+          if(ev==='status'){o.onStatus?.(j.text||'');seats(STEP_SEATS[j.text]||['A'])}
+          // each piece carries only the new words; "reset" replaces the text when the server rewrote it
+          else if(ev==='delta'){
+            // pieces are numbered: a repeat is skipped, and after a gap no more pieces are used, because the final answer comes whole
+            if(j.n!==undefined){if(j.n<=lastN||gap)continue;if(j.n!==lastN+1&&j.reset===undefined){gap=true;continue}lastN=j.n}
+            text=j.reset!==undefined?j.reset:j.add!==undefined?text+j.add:(j.text||text);o.onText?.(text)}
+          else if(ev==='final')fin=j;
+          else if(ev==='wait')cut=true;
+          else if(ev==='error'){const e=new Error(j.code||'failed');e.retry=+j.retry_s||0;throw e}}}
+      if(!fin)cut=true;
+    }catch(e){
+      // Stop pressed: the server is told; anything else that is not a network cut is a real failure
+      if(signal?.aborted)throw e;
+      if(!/fetch|network|Load failed|NetworkError|body stream|terminated|aborted/i.test(String(e.message||e))||!body.rid)throw e;
+      cut=true;
+    }
+    if(cut&&!fin)fin=await collect(body.rid,signal,o);
+    else api('ask',{collect:body.rid}).catch(()=>{}); // the answer arrived: the server lets go of its copy now
+    signal?.removeEventListener('abort',stop);
+    return fin;
   }finally{seats([])}
 }
 // pictures waiting to be checked sit in the person's folder; the ones not kept are removed
@@ -784,7 +835,7 @@ function docHTML(h,i){
   const d=h.doc;if(!d)return '';
   const img=h.img?`<img src="${esc(h.img)}" alt="รูปเอกสารที่แนบ">`:'';
   if(d.state==='read')return `<div class="qdoc">${img}</div>`;
-  if(d.state==='check')return `<div class="qdoc">${img}</div><div class="card pix docbox${i===fresh?' new':''}"><h3>ตรวจเอกสารก่อนนะครับ</h3>
+  if(d.state==='check')return `<div class="qdoc">${img}</div><div class="card pix docbox${i===fresh?' new':''}"><h3>ตรวจเอกสารก่อนนะ</h3>
     <p class="small">นี่คือสิ่งที่อ่านได้ แก้ข้อความหรือตัวเลขให้ถูกได้ก่อนกดใช้ ระบบจะบวกยอดจากรายการให้ใหม่</p>
     <textarea id="doc-${i}" aria-label="ข้อความที่อ่านได้จากเอกสาร">${esc(d.text)}</textarea>
     <p class="sum" id="sum-${i}">${sumLine(d.text)}</p>
@@ -802,7 +853,7 @@ function laterHTML(h,i){
   return `<div class="acts"><button data-lateropen="${i}">ถามผลกับฉันภายหลัง</button></div>`;
 }
 function repHTML(h,i){
-  if(h.rep==='done')return `<p class="later">ส่งรายงานแล้ว ขอบคุณครับ ทีมจะใช้ปรับปรุงคำตอบ</p>`;
+  if(h.rep==='done')return `<p class="later">ส่งรายงานแล้ว ขอบคุณนะ ทีมจะใช้ปรับปรุงคำตอบ</p>`;
   if(h.rep==='open')return `<div class="rep">คำตอบนี้มีปัญหาเรื่องอะไร<div class="btns">${[['wrong','ข้อมูลผิด'],['unsafe','ไม่ปลอดภัย'],['unclear','อ่านไม่เข้าใจ'],['other','อื่นๆ']].map(([k,n])=>`<button class="btn ghost" data-rep="${i}" data-why="${k}">${n}</button>`).join('')}</div></div>`;
   return '';
 }
@@ -823,10 +874,15 @@ function followHTML(){
     <p class="small">คำตอบนี้จะช่วยให้คำแนะนำครั้งต่อไปตรงกับคุณมากขึ้น</p></div>`;
 }
 const EX=[['โน้ตบุ๊กมือสองดีไหม','q','ควรซื้อโน้ตบุ๊กมือสองหรือของใหม่ดี'],['ไข่ยางมะตูมกี่นาที','q','ไข่ต้มยางมะตูมต้มกี่นาที'],['เช็กยอดในใบเสร็จ','img'],['ตรวจการบ้านจากรูป','img']];
+// keeping chats is the person's choice; nothing is kept until they say yes, and saying no changes nothing else
+const KEEPTXT='ถ้าเก็บ เราจะเก็บคำถามและคำตอบของคุณไว้บนเซิร์ฟเวอร์ โดยบีบอัดและเข้ารหัสข้อความไว้ ส่วนแท็กเรื่องและชุดตัวเลขที่ใช้ค้นยังค้นได้ เราใช้มันหาคำตอบที่เคยตอบคุณไปแล้วให้เร็วขึ้น และหาคำตอบที่ยังไม่ดีมาทดสอบปรับปรุง เราเองไม่ได้เอาไปฝึก AI และไม่ใช้ตอบคนอื่น ส่วนคำถามยังส่งไปให้บริการ AI ภายนอกตอบตามปกติเหมือนเดิม ลบได้ทุกเมื่อใน เกี่ยวกับคุณ';
+let keepState=LS.get('amf.keep',null);
+const setKeep=async v=>{keepState=v;LS.set('amf.keep',v);render();try{if(await SRV&&uid)await sb.from('chat_keep').upsert({user_id:uid,keep:v,at:new Date().toISOString()})}catch(e){}};
+const keepHTML=()=>keepState!==null||running||!hist.some(h=>h.text)?'':`<div class="card pix keepask"><h3>อยากให้เราเก็บแชทไว้ไหม</h3><p class="small">${KEEPTXT} ไม่เก็บก็ใช้ได้ตามปกติ</p><div class="btns"><button class="btn" data-keep="1">เก็บได้</button><button class="btn ghost" data-keep="0">ไม่เก็บ</button></div></div>`;
 function render(){
   const was=document.body.classList.contains('chat');
   document.body.classList.toggle('chat',hist.length>0);
-  $('feed').innerHTML=hist.map(turnHTML).join('');
+  $('feed').innerHTML=hist.map(turnHTML).join('');$('keepAsk').innerHTML=keepHTML();
   const fh=running?'':followHTML();$('follow1').innerHTML=hist.length?'':fh;$('follow2').innerHTML=hist.length?fh:'';
   $('ex').innerHTML=EX.map(([t,k],j)=>`<button class="pix" data-ex="${j}">${esc(t)}</button>`).join('');
   $('go').textContent=running?'หยุด':'ส่ง';$('go').classList.toggle('stop',!!running);
@@ -836,8 +892,10 @@ function render(){
 const show=sel=>requestAnimationFrame(()=>document.querySelector(sel)?.scrollIntoView({block:'nearest',behavior:reduce.matches?'auto':'smooth'}));
 const end=()=>requestAnimationFrame(()=>{const m=$('main');m.scrollTop=m.scrollHeight});
 const outText=()=>outcomes.slice(-3).map(o=>`เรื่อง: ${o.q} | คำแนะนำตอนนั้น: ${o.rec||'-'} | ผล: ${o.res}${o.note?' | เล่าเพิ่ม: '+o.note:''}`).join('\n');
-const FAILS={full:'ที่เก็บเต็มแล้ว ลบเอกสารเก่าในคลังก่อน',no_ai:'ตอนนี้ติดต่อระบบไม่ได้ ลองเปิดหน้านี้ใหม่อีกครั้ง',closed:'ระบบยังไม่เปิดให้เข้าใช้ ลองใหม่ภายหลังนะครับ',limit:'วันนี้ถามครบตามจำนวนแล้ว พรุ่งนี้ถามต่อได้ครับ',busy:'ตอนนี้มีคนใช้เยอะ ลองใหม่อีกครั้งในสักครู่นะครับ',not_image:'ไฟล์นี้ไม่ใช่รูป',too_big:'รูปนี้ใหญ่เกิน 10 MB'};
-const failMsg=(e,ctl)=>ctl.signal.aborted?'หยุดแล้ว':(FAILS[String(e.message||e)]||'ขอโทษครับ ตอนนี้ตอบไม่ได้ ลองถามใหม่อีกครั้งในสักครู่นะครับ');
+const FAILS={full:'ที่เก็บเต็มแล้ว ลบเอกสารเก่าในคลังก่อน',no_ai:'ตอนนี้ติดต่อระบบไม่ได้ ลองเปิดหน้านี้ใหม่อีกครั้ง',closed:'ระบบยังไม่เปิดให้เข้าใช้ ลองใหม่ภายหลังนะ',limit:'วันนี้ถามครบตามจำนวนแล้ว พรุ่งนี้มาคุยต่อกันนะ',busy:'ตอนนี้มีคนใช้เยอะ ลองใหม่อีกครั้งในสักครู่นะ',stopped:'หยุดแล้ว',slow:'คำถามนี้ใช้เวลานานเกินไป ลองถามใหม่อีกครั้งนะ',not_image:'ไฟล์นี้ไม่ใช่รูป',too_big:'รูปนี้ใหญ่เกิน 10 MB'};
+// every AI is at its limit: a plain message with the time to come back, in the person's clock
+const backAt=s=>{const m=Math.ceil(s/60);if(m<=1)return 'อีกประมาณ 1 นาที';if(m<60)return `อีกประมาณ ${m} นาที`;const d=new Date(Date.now()+s*1000);return `หลัง ${d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})} น.`};
+const failMsg=(e,ctl)=>ctl.signal.aborted?'หยุดแล้ว':(e.message==='busy'&&e.retry>0?`ตอนนี้ AI ทุกตัวใช้ครบโควตาชั่วคราวแล้ว ลองถามใหม่${backAt(e.retry)}นะ`:FAILS[String(e.message||e)]||'ขอโทษนะ ตอนนี้ตอบไม่ได้ ลองถามใหม่อีกครั้งในสักครู่นะ');
 
 async function send(q){
   // a document still waiting to be checked is set aside when a new question comes in
@@ -908,13 +966,13 @@ function quipper(h,i){
   return {stop:()=>clearInterval(t),bump:()=>{const p=phaseOf(h.status||'');if(p!==ph||/นานกว่าปกติ/.test(h.status||''))next()}};
 }
 async function think(i){
-  const h=hist[i];h.pending=true;h.status='กำลังคิด';h.t0=Date.now();
+  const h=hist[i];h.pending=true;h.status='กำลังคิด';h.t0=Date.now();h.rid=h.rid||(crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)));save();
   const ctl=new AbortController();running=ctl;render();end();
   const tick2=setInterval(()=>{const el=$('st-'+i);if(el){const s=Math.round((Date.now()-h.t0)/1000);el.textContent=h.status+(s>=4?` · ${s} วินาที`:'')}},1000);
   const qp=quipper(h,i);
   try{
-    const prev=hist.slice(0,i).filter(x=>x.text).slice(-2).map(x=>({q:x.q,a:x.text}));
-    const r=await serverAsk({question:h.q,about,outcomes:outText(),doc:h.doc?docForAI(h.doc.text):'',history:prev},ctl.signal,{
+    const done=hist.slice(0,i).filter(x=>x.text),prev=done.slice(-4).map(x=>({q:x.q,a:x.text})),earlier=done.slice(0,-4).slice(-8).map(x=>x.q.slice(0,100));
+    const r=await serverAsk({question:h.q,about,outcomes:outText(),doc:h.doc?docForAI(h.doc.text):'',history:prev,earlier,rid:h.rid},ctl.signal,{
       onStatus:t=>{h.status=t;const el=$('st-'+i);if(el)el.textContent=t;qp.bump()},
       onText:t=>{const was=!!h.live;h.live=t;const el=$('live-'+i);if(el&&was)el.innerHTML=fmtAns(split(t).main);else{fresh=i;render();end()}}});
     h.text=r.text;h.turn=r.turn;h.decision=!!r.decision&&!!recOf(r.text);
@@ -934,6 +992,9 @@ function openSheet(){
   <div class="btns"><button class="btn" id="aboutSave">บันทึก</button><button class="btn ghost" id="aboutDel">ลบข้อความนี้</button><button class="btn ghost" id="sheetX">ปิด</button></div>
   ${outcomes.length?`<h3>ผลที่คุณเล่าไว้</h3><ul>${outcomes.map((o,k)=>`<li><span>${esc(o.q)} · ${esc(o.res)}</span><button data-odel="${k}">ลบ</button></li>`).join('')}</ul>`:''}
   ${due.length?`<h3>เรื่องที่รอถามผล</h3><ul>${due.map(f=>`<li><span>${esc(f.q)} · หลัง ${dstr(f.due)}</span><button data-fdel="${f.id}">ลบ</button></li>`).join('')}</ul>`:''}
+  <h3>เก็บแชทไว้ช่วยให้คำตอบดีขึ้น</h3><p class="small">${KEEPTXT}</p>
+  <p class="small" id="keepN">${keepState?'ตอนนี้: เก็บอยู่':'ตอนนี้: ไม่เก็บ'}</p>
+  <div class="btns">${keepState?'<button class="btn ghost" data-keep="0">หยุดเก็บ</button>':'<button class="btn ghost" data-keep="1">เก็บได้</button>'}<button class="btn ghost" id="keepDel">ลบแชทที่เก็บไว้</button></div>
   <h3>สีของหน้า</h3>${dotsHTML()}
   <h3>แชทนี้</h3><p class="small">เริ่มใหม่จะล้างบทสนทนาบนจอ ส่วนเกี่ยวกับคุณและเรื่องที่รอถามผลยังอยู่</p>
   <div class="btns"><button class="btn ghost" id="newChat"${hist.length?'':' disabled'}>เริ่มแชทใหม่</button></div>
@@ -969,10 +1030,10 @@ async function pickImage(f){
     if(f.size>2e6){alert('ไฟล์ข้อความนี้ใหญ่เกิน 2 MB');return}
     const text=(await f.text()).trim();if(!text){alert('ไฟล์นี้ไม่มีข้อความ');return}
     att={kind:'txt',text,name:nm,file:f,keep:libOn()};render();$('q').focus();return}
-  if(/\.pdf$/i.test(nm)||f.type==='application/pdf'){alert('ตอนนี้ยังอ่าน PDF ไม่ได้ ถ่ายรูปหน้านั้น หรือคัดลอกข้อความมาวางแทนได้ครับ');return}
-  if(/\.(docx?|xlsx?)$/i.test(nm)){alert('ตอนนี้ยังอ่านไฟล์ Word และ Excel ไม่ได้ คัดลอกข้อความมาวาง หรือบันทึกเป็น CSV แทนได้ครับ');return}
+  if(/\.pdf$/i.test(nm)||f.type==='application/pdf'){alert('ตอนนี้ยังอ่าน PDF ไม่ได้ ถ่ายรูปหน้านั้น หรือคัดลอกข้อความมาวางแทนได้นะ');return}
+  if(/\.(docx?|xlsx?)$/i.test(nm)){alert('ตอนนี้ยังอ่านไฟล์ Word และ Excel ไม่ได้ คัดลอกข้อความมาวาง หรือบันทึกเป็น CSV แทนได้นะ');return}
   if(!/^image\//.test(f.type)){alert('แนบได้เฉพาะรูปภาพ หรือไฟล์ข้อความ .txt .md .csv .json');return}
-  if(sample&&!canImg){alert('ตรงนี้ยังส่งรูปให้ AI อ่านไม่ได้ วางข้อความจากเอกสารแทนได้ครับ');return}
+  if(sample&&!canImg){alert('ตรงนี้ยังส่งรูปให้ AI อ่านไม่ได้ วางข้อความจากเอกสารแทนได้นะ');return}
   // shrink big photos so they send faster
   let blob=f;
   try{const bmp=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));if(k<1||f.size>1.5e6){const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85))||f}}catch(e){}
@@ -986,11 +1047,13 @@ document.addEventListener('click',async e=>{
   const d=t.closest('.dot');if(d){theme=d.dataset.t;save();dots();setPal();return}
   const c=t.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(tidy(hist[+c.dataset.copy].text).replace(/\*\*/g,''));c.textContent='คัดลอกแล้ว'}catch(err){c.textContent='คัดลอกไม่ได้'}return}
   if(t.closest('#plus')){if(running)return;menu(!$('menu').classList.contains('on'));return}
-  if(t.id==='mImg'){menu(false);if(false){pasteSheet();$('panel').insertAdjacentHTML('afterbegin','<p class="small warn">ตรงนี้ยังส่งรูปให้ AI อ่านไม่ได้ วางข้อความจากเอกสารแทนได้ครับ</p>');return}$('file').click();return}
+  if(t.id==='mImg'){menu(false);if(false){pasteSheet();$('panel').insertAdjacentHTML('afterbegin','<p class="small warn">ตรงนี้ยังส่งรูปให้ AI อ่านไม่ได้ วางข้อความจากเอกสารแทนได้นะ</p>');return}$('file').click();return}
   if(t.id==='mTxt'){menu(false);pasteSheet();return}
   if(t.id==='pasteOk'){const v=$('pasteT').value.trim();if(v){if(!askPriv())return;att={kind:'txt',text:v,keep:!!$('pasteKeep')?.checked};closeSheet();render();$('q').focus()}return}
   if(t.id==='attx'){att=null;render();return}
   if(t.id==='aboutBtn'){openSheet();return}
+  const kb=t.closest('[data-keep]');if(kb){await setKeep(kb.dataset.keep==='1');if($('sheet').classList.contains('on'))openSheet();return}
+  if(t.id==='keepDel'){if(!confirm('ลบแชทที่เก็บไว้บนเซิร์ฟเวอร์ทั้งหมด?'))return;try{await SRV;const {error}=await sb.from('chats').delete().eq('user_id',uid);$('keepN').textContent=error?'ลบไม่สำเร็จ ลองอีกครั้งนะ':'ลบแล้ว'}catch(e){$('keepN').textContent='ลบไม่สำเร็จ ลองอีกครั้งนะ'}return}
   if(t.id==='newChat'){newChat();closeSheet();return}
   if(t.id==='sheetX'||t===$('sheet')){closeSheet();return}
   if(t.id==='aboutSave'){const v=$('aboutT').value.trim().slice(0,300);if(SENS.test(v)&&$('aboutW').hidden){$('aboutW').hidden=false;return}about=v;save();closeSheet();return}
@@ -1024,12 +1087,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('sheet').class
 $('file').addEventListener('change',e=>{pickImage(e.target.files[0]);e.target.value=''});
 const newChat=()=>{if(running)return;hist=[];save();clearTimeout(leaveT);for(const k in bots){bots[k].mode='out';bots[k].x=SEAT[k].from}folder.mode='none';draw();render()};
 const grow=()=>{const t=$('q');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,120)+'px';document.body.style.setProperty('--fh',$('foot').offsetHeight+'px')};
-$('q').addEventListener('input',grow);
+$('q').addEventListener('input',grow);$('q').addEventListener('input',()=>{if(srvState==='on')warm()});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('go').click()}});
 $('go').addEventListener('click',()=>{if(running){running.abort();return}const q=$('q').value.trim();if(!q&&!att)return;$('q').value='';grow();send(q)});
-hist.forEach(h=>{if(h.pending){h.pending=false;h.err='การตอบนี้หยุดกลางคัน'}if(h.doc?.state==='read'){delete h.doc}});
+// an answer that was still coming when the page closed or reloaded is picked up from the server
+const resume=[];hist.forEach((h,i)=>{if(h.pending){h.pending=false;if(h.rid&&Date.now()-(h.t0||0)<600000)resume.push(i);else h.err='การตอบนี้หยุดกลางคัน'}if(h.doc?.state==='read'){delete h.doc}});
 const hot=self.claude?.hot;if(hot){hot.snapshot?.(()=>({draft:$('q').value}));const st=d=>{if(d?.draft)$('q').value=d.draft;grow()};hot.ready?hot.ready(st):st(hot.data)}
 dots();initRoom();render();end();
+resume.forEach(async i=>{const h=hist[i];h.pending=true;h.status='กำลังรับคำตอบต่อ';render();try{if(!(await SRV))throw new Error('off');const r=await collect(h.rid,null,null);h.text=r.text;h.turn=r.turn;h.decision=!!r.decision&&!!recOf(r.text)}catch(e){h.err=e.message==='stopped'?'หยุดแล้ว':'การตอบนี้หยุดกลางคัน'}h.pending=false;save();render()});
 }
 </script>
 </body>
